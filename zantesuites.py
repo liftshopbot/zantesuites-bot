@@ -29,7 +29,8 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     dt_in = datetime.strptime(checkin, "%d/%m/%Y")
     dt_out = datetime.strptime(checkout, "%d/%m/%Y")
 
-    page.goto("https://zantesuites.com", wait_until="domcontentloaded", timeout=20000)
+    page.goto("https://zantesuites.com", wait_until="domcontentloaded", timeout=25000)
+    page.wait_for_timeout(1000)
 
     if first_run:
         try:
@@ -44,12 +45,14 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     in_box.click()
     page.locator("#ui-datepicker-div").wait_for(state="visible", timeout=5000)
     _select_date_in_calendar(page, dt_in)
+    page.wait_for_timeout(400)
 
     # 2. Επιλογή Check-out
     out_box = page.locator("input[name='checkoutdate']:visible").first
     out_box.click()
     page.locator("#ui-datepicker-div").wait_for(state="visible", timeout=5000)
     _select_date_in_calendar(page, dt_out)
+    page.wait_for_timeout(400)
 
     # 3. Ενήλικες & Αναζήτηση
     try:
@@ -58,10 +61,17 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
         pass
 
     page.locator("input[value='Book Now']:visible, button:has-text('Book Now'):visible").first.click()
-    page.wait_for_load_state("domcontentloaded", timeout=20000)
-    page.wait_for_timeout(1000)
+    page.wait_for_load_state("networkidle", timeout=25000)
+    page.wait_for_timeout(1500)
 
     body_text = page.locator("body").inner_text()
+    
+    # Εκτύπωση ελέγχου στα logs του GitHub για να βλέπουμε τι απάντησε ο server
+    print(f"[DEBUG {checkin}-{checkout}] URL: {page.url}")
+    for l in body_text.split("\n"):
+        if any(w in l for w in ["Suite", "Villa", "€", "EUR", "No rooms", "Nights", "Check-In"]):
+            print("  >", l.strip())
+
     dwmatia = []
     if "No rooms available" not in body_text and "Δεν βρέθηκαν" not in body_text:
         lines = [l.strip() for l in body_text.split("\n") if l.strip()]
@@ -82,8 +92,11 @@ def elegxos_pollon_imerominion(dates_list, adults=4):
     blocked_domains = ["google-analytics", "googletagmanager", "facebook", "doubleclick", "hotjar", "youtube"]
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=["--disable-gpu", "--no-sandbox"])
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        browser = p.chromium.launch(headless=True, args=["--disable-gpu", "--no-sandbox", "--disable-blink-features=AutomationControlled"])
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 800},
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+        )
         
         def handle_route(route):
             if route.request.resource_type in ["image", "font", "media"]:
@@ -108,7 +121,7 @@ def elegxos_pollon_imerominion(dates_list, adults=4):
 
 if __name__ == "__main__":
     c_in = sys.argv[1] if len(sys.argv) > 1 else "12/04/2027"
-    c_out = sys.argv[2] if len(sys.argv) > 2 else "19/04/2027"
+    c_out = sys.argv[2] if len(sys.argv) > 2 else "18/04/2027"
     ad = int(sys.argv[3]) if len(sys.argv) > 3 else 4
     print(f"Έλεγχος Zante Suites για {c_in} - {c_out} ({ad} ενήλικες)...")
     apotelesmata = elegxos_zantesuites(c_in, c_out, ad)
