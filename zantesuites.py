@@ -12,17 +12,26 @@ def elegxos_zantesuites(checkin="12/04/2027", checkout="18/04/2027", adults=4):
         )
         page = context.new_page()
         page.goto(BOOKING_URL, wait_until="networkidle", timeout=40000)
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(2000)
 
-        print("ΣΥΝΟΛΟ FRAMES:", len(page.frames))
-        for idx, fr in enumerate(page.frames):
-            print(f"--- FRAME {idx}: {fr.url} ---")
-            try:
-                txt = fr.locator("body").inner_text(timeout=3000)
-                lines = [l.strip() for l in txt.split("\n") if l.strip()]
-                print("  Δείγμα:", " | ".join(lines[:15]))
-            except Exception as e:
-                print("  Σφάλμα ανάγνωσης frame:", e)
+        # Πατάμε Accept All στα cookies και περιμένουμε 3 δευτερόλεπτα
+        try:
+            page.locator("button:has-text('Accept All')").first.click(timeout=3000)
+            print("Πατήθηκε το Accept All!")
+            page.wait_for_timeout(3000)
+        except Exception as e:
+            print("Δεν βρέθηκε Accept All:", e)
+
+        # Ελέγχουμε αν εμφανίστηκε τώρα η φόρμα αναζήτησης!
+        txt = page.locator("body").inner_text()
+        print("Υπάρχει 'Please select' μετά τα cookies;", "Please select" in txt)
+        print("Υπάρχει 'Search' μετά τα cookies;", "Search" in txt)
+        
+        # Τυπώνουμε όλα τα inputs του HTML
+        inputs_info = page.evaluate("""() => {
+            return Array.from(document.querySelectorAll('input, select')).map(el => `${el.tagName} name=${el.name} id=${el.id} type=${el.type}`);
+        }""")
+        print("ΠΕΔΙΑ HTML:", inputs_info)
 
         browser.close()
     return []
