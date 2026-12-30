@@ -29,8 +29,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     dt_in = datetime.strptime(checkin, "%d/%m/%Y")
     dt_out = datetime.strptime(checkout, "%d/%m/%Y")
 
-    page.goto("https://zantesuites.com", wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(1000)
+    page.goto("https://zantesuites.com/your-booking/", wait_until="domcontentloaded", timeout=25000)
 
     if first_run:
         try:
@@ -40,38 +39,32 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
         except Exception:
             pass
 
-    # 1. Επιλογή Check-in
-    in_box = page.locator("input[name='checkindate']:visible").first
+    # Στοχεύουμε τη ΔΕΥΤΕΡΗ (κύρια) φόρμα της σελίδας (.last) που έχει το κουμπί "Search"
+    in_box = page.locator("input[name='checkindate']:visible").last
+    in_box.scroll_into_view_if_needed()
     in_box.click()
     page.locator("#ui-datepicker-div").wait_for(state="visible", timeout=5000)
     _select_date_in_calendar(page, dt_in)
-    page.wait_for_timeout(400)
+    page.wait_for_timeout(300)
 
-    # 2. Επιλογή Check-out
-    out_box = page.locator("input[name='checkoutdate']:visible").first
+    out_box = page.locator("input[name='checkoutdate']:visible").last
     out_box.click()
     page.locator("#ui-datepicker-div").wait_for(state="visible", timeout=5000)
     _select_date_in_calendar(page, dt_out)
-    page.wait_for_timeout(400)
+    page.wait_for_timeout(300)
 
-    # 3. Ενήλικες & Αναζήτηση
     try:
-        page.locator("select[name='adults[]']:visible").first.select_option(str(adults))
+        page.locator("select[name='adults[]']:visible").last.select_option(str(adults))
     except Exception:
         pass
 
-    page.locator("input[value='Book Now']:visible, button:has-text('Book Now'):visible").first.click()
+    # Πατάμε το κουμπί "Search" της κύριας φόρμας
+    search_btn = page.locator("button:has-text('Search'):visible, input[value='Search']:visible").last
+    search_btn.click()
     page.wait_for_load_state("networkidle", timeout=25000)
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(1200)
 
     body_text = page.locator("body").inner_text()
-    
-    # Εκτύπωση ελέγχου στα logs του GitHub για να βλέπουμε τι απάντησε ο server
-    print(f"[DEBUG {checkin}-{checkout}] URL: {page.url}")
-    for l in body_text.split("\n"):
-        if any(w in l for w in ["Suite", "Villa", "€", "EUR", "No rooms", "Nights", "Check-In"]):
-            print("  >", l.strip())
-
     dwmatia = []
     if "No rooms available" not in body_text and "Δεν βρέθηκαν" not in body_text:
         lines = [l.strip() for l in body_text.split("\n") if l.strip()]
@@ -80,7 +73,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
                 dwmatia.append(" | ".join(lines[i:i+5]))
     return dwmatia
 
-def elegxos_zantesuites(checkin="01/06/2027", checkout="07/06/2027", adults=4):
+def elegxos_zantesuites(checkin="12/04/2027", checkout="18/04/2027", adults=4):
     res = elegxos_pollon_imerominion([(checkin, checkout)], adults=adults)
     return res.get((checkin, checkout), [])
 
