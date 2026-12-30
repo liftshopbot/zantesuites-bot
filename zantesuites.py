@@ -2,36 +2,13 @@ import sys
 from datetime import datetime
 from playwright.sync_api import sync_playwright
 
-def _select_date_in_calendar(page, dt):
-    target_month = dt.strftime("%B")
-    target_year = str(dt.year)
-    target_day = str(dt.day)
-
-    for _ in range(24):
-        groups = page.locator("#ui-datepicker-div .ui-datepicker-group")
-        count = groups.count()
-        if count > 0:
-            for i in range(count):
-                grp = groups.nth(i)
-                title = grp.locator(".ui-datepicker-title").inner_text()
-                if target_month in title and target_year in title:
-                    grp.locator(f"td a:text-is('{target_day}')").click()
-                    return
-        else:
-            title = page.locator("#ui-datepicker-div .ui-datepicker-title").first.inner_text()
-            if target_month in title and target_year in title:
-                page.locator(f"#ui-datepicker-div td a:text-is('{target_day}')").first.click()
-                return
-
-        page.locator("#ui-datepicker-div .ui-datepicker-next").first.click()
+BOOKING_URL = "https://" + "zantesuites.com" + "/your-booking/"
 
 def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     dt_in = datetime.strptime(checkin, "%d/%m/%Y")
     dt_out = datetime.strptime(checkout, "%d/%m/%Y")
 
-    # Σωστή σελίδα κρατήσεων όπου υπάρχει η φόρμα με το κουμπί "Search"
-    page.goto("https://zantesuites.com", wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(1000)
+    page.goto(BOOKING_URL, wait_until="networkidle", timeout=30000)
 
     if first_run:
         try:
@@ -41,34 +18,59 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
         except Exception:
             pass
 
-    # Βρίσκουμε τη φόρμα που περιέχει το κουμπί "Search"
-    main_form = page.locator("form:has(button:has-text('Search')), form:has(input[value='Search'])").last
-    date_inputs = main_form.locator("input:not([type='hidden']):visible")
+    # Βρίσκουμε όλα τα input της τελευταίας φόρμας (της κύριας φόρμας αναζήτησης) και τα γεμίζουμε απευθείας
+    page.evaluate("""([checkin, checkout, inY, inM, inD, outY, outM, outD, adults]) => {
+        const forms = Array.from(document.querySelectorAll('form'));
+        // Προτιμάμε τη φόρμα που έχει κουμπί Search ή Book Now
+        const targetForm = forms.reverse().find(f => f.innerText.includes('Search') || f.innerText.includes('Check-in')) || forms[0];
+        if (!targetForm) return;
 
-    # 1. Πρώτο κουτάκι = Check-in Date
-    in_box = date_inputs.nth(0)
-    in_box.scroll_into_view_if_needed()
-    in_box.click()
-    page.locator("#ui-datepicker-div").wait_for(state="visible", timeout=5000)
-    _select_date_in_calendar(page, dt_in)
-    page.wait_for_timeout(300)
+        const $ = window.jQuery;
+        const inputs = Array.from(targetForm.querySelectorAll('input'));
+        
+        // 1. Αν υπάρχει jQuery datepicker στα inputs της φόρμας, το ενημερώνουμε επίσημα
+        if ($) {
+            $(targetForm).find('input').each(function(idx) {
+                const $el = $(this);
+                if ($el.hasClass('hasDatepicker')) {
+                    const isCheckout = (this.name && this.name.includes('out')) || idx > 0;
+                    const dObj = isCheckout ? new Date(outY, outM - 1, outD) : new Date(inY, inM - 1, inD);
+                    $el.datepicker('setDate', dObj);
+                    const onSel = $el.datepicker('option', 'onSelect');
+                    if (typeof onSel === 'function') {
+                        onSel.call(this, $el.val(), $el.data('datepicker'));
+                    }
+                }
+            });
+        }
 
-    # 2. Δεύτερο κουτάκι = Check-out Date
-    out_box = date_inputs.nth(1)
-    out_box.click()
-    page.locator("#ui-datepicker-div").wait_for(state="visible", timeout=5000)
-    _select_date_in_calendar(page, dt_out)
-    page.wait_for_timeout(300)
+        // 2. Επίσης γεμίζουμε απευθείας τις τιμές (values) των πεδίων check-in / check-out
+        inputs.forEach(inp => {
+            const n = (inp.name || '').toLowerCase();
+            if (n.includes('checkindate') || n === 'checkin') {
+                inp.removeAttribute('readonly');
+                inp.value = checkin;
+            } else if (n.includes('checkoutdate') || n === 'checkout') {
+                inp.removeAttribute('readonly');
+                inp.value = checkout;
+            }
+        });
 
-    # 3. Επιλογή Ενηλίκων & Πάτημα Search μέσα στην ίδια φόρμα
-    try:
-        main_form.locator("select[name='adults[]']").first.select_option(str(adults))
-    except Exception:
-        pass
+        // 3. Επιλογή ενηλίκων
+        const adultSel = targetForm.querySelector("select[name='adults[]'], select[name='adults']");
+        if (adultSel) adultSel.value = String(adults);
 
-    main_form.locator("button:has-text('Search'), input[value='Search']").first.click()
+        // 4. Υποβολή της φόρμας
+        const btn = targetForm.querySelector("button[type='submit'], input[type='submit']");
+        if (btn) {
+            btn.click();
+        } else {
+            targetForm.submit();
+        }
+    }""", [checkin, checkout, dt_in.year, dt_in.month, dt_in.day, dt_out.year, dt_out.month, dt_out.day, adults])
+
     page.wait_for_load_state("networkidle", timeout=25000)
-    page.wait_for_timeout(1200)
+    page.wait_for_timeout(1500)
 
     body_text = page.locator("body").inner_text()
     dwmatia = []
@@ -79,7 +81,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
                 dwmatia.append(" | ".join(lines[i:i+5]))
     return dwmatia
 
-def elegxos_zantesuites(checkin="12/04/2027", checkout="18/04/2027", adults=4):
+def elegxos_zantesuites(checkin="12/06/2027", checkout="18/06/2027", adults=4):
     res = elegxos_pollon_imerominion([(checkin, checkout)], adults=adults)
     return res.get((checkin, checkout), [])
 
@@ -119,8 +121,8 @@ def elegxos_pollon_imerominion(dates_list, adults=4):
     return results
 
 if __name__ == "__main__":
-    c_in = sys.argv[1] if len(sys.argv) > 1 else "12/04/2027"
-    c_out = sys.argv[2] if len(sys.argv) > 2 else "18/04/2027"
+    c_in = sys.argv[1] if len(sys.argv) > 1 else "12/06/2027"
+    c_out = sys.argv[2] if len(sys.argv) > 2 else "18/06/2027"
     ad = int(sys.argv[3]) if len(sys.argv) > 3 else 4
     print(f"Έλεγχος Zante Suites για {c_in} - {c_out} ({ad} ενήλικες)...")
     apotelesmata = elegxos_zantesuites(c_in, c_out, ad)
