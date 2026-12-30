@@ -18,17 +18,14 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
         except Exception:
             pass
 
-    # Βρίσκουμε όλα τα input της τελευταίας φόρμας (της κύριας φόρμας αναζήτησης) και τα γεμίζουμε απευθείας
     page.evaluate("""([checkin, checkout, inY, inM, inD, outY, outM, outD, adults]) => {
         const forms = Array.from(document.querySelectorAll('form'));
-        // Προτιμάμε τη φόρμα που έχει κουμπί Search ή Book Now
         const targetForm = forms.reverse().find(f => f.innerText.includes('Search') || f.innerText.includes('Check-in')) || forms[0];
         if (!targetForm) return;
 
         const $ = window.jQuery;
         const inputs = Array.from(targetForm.querySelectorAll('input'));
         
-        // 1. Αν υπάρχει jQuery datepicker στα inputs της φόρμας, το ενημερώνουμε επίσημα
         if ($) {
             $(targetForm).find('input').each(function(idx) {
                 const $el = $(this);
@@ -44,7 +41,6 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
             });
         }
 
-        // 2. Επίσης γεμίζουμε απευθείας τις τιμές (values) των πεδίων check-in / check-out
         inputs.forEach(inp => {
             const n = (inp.name || '').toLowerCase();
             if (n.includes('checkindate') || n === 'checkin') {
@@ -56,11 +52,9 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
             }
         });
 
-        // 3. Επιλογή ενηλίκων
         const adultSel = targetForm.querySelector("select[name='adults[]'], select[name='adults']");
         if (adultSel) adultSel.value = String(adults);
 
-        // 4. Υποβολή της φόρμας
         const btn = targetForm.querySelector("button[type='submit'], input[type='submit']");
         if (btn) {
             btn.click();
@@ -73,6 +67,8 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     page.wait_for_timeout(1500)
 
     body_text = page.locator("body").inner_text()
+    print("=== ΑΠΑΝΤΗΣΗ ΣΕΛΙΔΑΣ ===\n", body_text[1500:4000])
+
     dwmatia = []
     if "No rooms available" not in body_text and "Δεν βρέθηκαν" not in body_text:
         lines = [l.strip() for l in body_text.split("\n") if l.strip()]
