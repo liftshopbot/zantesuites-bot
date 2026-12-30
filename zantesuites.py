@@ -8,12 +8,13 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     dt_in = datetime.strptime(checkin, "%d/%m/%Y")
     dt_out = datetime.strptime(checkout, "%d/%m/%Y")
 
-    page.goto(BOOKING_URL, wait_until="networkidle", timeout=30000)
+    page.goto(BOOKING_URL, wait_until="domcontentloaded", timeout=20000)
+    page.wait_for_timeout(1200)
 
     if first_run:
         try:
             accept_btn = page.locator("button.cky-btn-accept, button:has-text('Accept All')").first
-            if accept_btn.is_visible(timeout=1500):
+            if accept_btn.is_visible(timeout=1000):
                 accept_btn.click()
         except Exception:
             pass
@@ -34,7 +35,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
                     const dObj = isCheckout ? new Date(outY, outM - 1, outD) : new Date(inY, inM - 1, inD);
                     $el.datepicker('setDate', dObj);
                     const onSel = $el.datepicker('option', 'onSelect');
-                    if (typeof onSel === 'function') {
+                    if (typeof onSel === "function") {
                         onSel.call(this, $el.val(), $el.data('datepicker'));
                     }
                 }
@@ -63,11 +64,11 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
         }
     }""", [checkin, checkout, dt_in.year, dt_in.month, dt_in.day, dt_out.year, dt_out.month, dt_out.day, adults])
 
-    page.wait_for_load_state("networkidle", timeout=25000)
+    page.wait_for_load_state("domcontentloaded", timeout=20000)
     page.wait_for_timeout(1500)
 
     body_text = page.locator("body").inner_text()
-    print("=== ΑΠΑΝΤΗΣΗ ΣΕΛΙΔΑΣ ===\n", body_text[1500:4000])
+    print("=== ΑΠΑΝΤΗΣΗ ΣΕΛΙΔΑΣ ===\n", body_text[:2500])
 
     dwmatia = []
     if "No rooms available" not in body_text and "Δεν βρέθηκαν" not in body_text:
