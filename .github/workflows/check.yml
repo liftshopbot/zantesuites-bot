@@ -1,0 +1,35 @@
+name: Check Zante Suites
+
+on:
+  workflow_dispatch:
+    inputs:
+      checkin:
+        description: 'Check-in (DD/MM/YYYY)'
+        required: true
+        default: '01/06/2027'
+      checkout:
+        description: 'Check-out (DD/MM/YYYY)'
+        required: true
+        default: '07/06/2027'
+      adults:
+        description: 'Ενήλικες'
+        required: true
+        default: '4'
+  repository_dispatch:
+    types: [check_zante]
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          playwright install chromium
+      - name: Run Search
+        run: |
+          python zantesuites.py "${{ github.event.inputs.checkin || github.event.client_payload.checkin || '01/06/2027' }}" "${{ github.event.inputs.checkout || github.event.client_payload.checkout || '07/06/2027' }}" "${{ github.event.inputs.adults || github.event.client_payload.adults || '4' }}"
