@@ -1,6 +1,7 @@
 name: Check Zante Suites
 
 on:
+  # 1. Για να το τρέχεις ΕΣΥ ανεξάρτητα από την καρτέλα Actions
   workflow_dispatch:
     inputs:
       checkin:
@@ -15,12 +16,30 @@ on:
         description: 'Ενήλικες'
         required: true
         default: '4'
-  repository_dispatch:
-    types: [check_zante]
+
+  # 2. Για να το καλεί αυτόματα το BOT ΤΩΝ ΠΤΗΣΕΩΝ και να παίρνει απάντηση
+  workflow_call:
+    inputs:
+      checkin:
+        required: true
+        type: string
+      checkout:
+        required: true
+        type: string
+      adults:
+        required: false
+        type: string
+        default: '4'
+    outputs:
+      rooms_result:
+        description: "Διαθέσιμα δωμάτια και τιμές"
+        value: ${{ jobs.search.outputs.rooms }}
 
 jobs:
   search:
     runs-on: ubuntu-latest
+    outputs:
+      rooms: ${{ steps.run_bot.outputs.result }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,5 +50,15 @@ jobs:
           pip install playwright
           playwright install chromium
       - name: Run Search
+        id: run_bot
         run: |
-          python zantesuites.py "${{ github.event.inputs.checkin || github.event.client_payload.checkin || '01/06/2027' }}" "${{ github.event.inputs.checkout || github.event.client_payload.checkout || '07/06/2027' }}" "${{ github.event.inputs.adults || github.event.client_payload.adults || '4' }}"
+          CHECKIN="${{ inputs.checkin || '01/06/2027' }}"
+          CHECKOUT="${{ inputs.checkout || '07/06/2027' }}"
+          ADULTS="${{ inputs.adults || '4' }}"
+          OUTPUT=$(python zantesuites.py "$CHECKIN" "$CHECKOUT" "$ADULTS")
+          echo "$OUTPUT"
+          {
+            echo 'result<<EOF'
+            echo "$OUTPUT"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
