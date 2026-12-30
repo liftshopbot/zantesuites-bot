@@ -29,6 +29,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     dt_in = datetime.strptime(checkin, "%d/%m/%Y")
     dt_out = datetime.strptime(checkout, "%d/%m/%Y")
 
+    # Σωστή σελίδα κρατήσεων όπου υπάρχει η φόρμα με το κουμπί "Search"
     page.goto("https://zantesuites.com", wait_until="domcontentloaded", timeout=25000)
     page.wait_for_timeout(1000)
 
@@ -42,7 +43,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
 
     # Βρίσκουμε τη φόρμα που περιέχει το κουμπί "Search"
     main_form = page.locator("form:has(button:has-text('Search')), form:has(input[value='Search'])").last
-    date_inputs = main_form.locator("input[type='text']:visible")
+    date_inputs = main_form.locator("input:not([type='hidden']):visible")
 
     # 1. Πρώτο κουτάκι = Check-in Date
     in_box = date_inputs.nth(0)
