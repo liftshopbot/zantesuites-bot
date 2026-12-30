@@ -1,68 +1,72 @@
 import sys
+from datetime import datetime
 from playwright.sync_api import sync_playwright
 
 def elegxos_zantesuites(checkin="01/06/2027", checkout="07/06/2027", adults=4):
+    dt_in = datetime.strptime(checkin, "%d/%m/%Y")
+    dt_out = datetime.strptime(checkout, "%d/%m/%Y")
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 800})
-        page.goto("https://zantesuites.com", wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_timeout(2000)
+        page.goto("https://zantesuites.com", wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(1500)
 
-        # Αποδοχή cookies
+        # 1. Αποδοχή cookies
         try:
             page.locator("button.cky-btn-accept, button:has-text('Accept All')").first.click(timeout=2000)
         except Exception:
             pass
 
-        # Συμπλήρωση ημερομηνιών μέσω jQuery Datepicker του VikBooking
-        page.evaluate("""([checkin, checkout, adults]) => {
-            const $ = window.jQuery;
-            const inEl = $("input[name='checkindate']").first();
-            const outEl = $("input[name='checkoutdate']").first();
+        # 2. Κλικ στο Check-in input
+        in_box = page.locator("input[name='checkindate']:visible").first
+        in_box.click()
+        page.wait_for_timeout(500)
 
-            const parseDate = (str) => {
-                const [d, m, y] = str.split('/').map(Number);
-                return new Date(y, m - 1, d);
-            };
+        for _ in range(24):
+            title = page.locator("#ui-datepicker-div .ui-datepicker-title").inner_text()
+            if dt_in.strftime("%B") in title and str(dt_in.year) in title:
+                break
+            page.locator("#ui-datepicker-div .ui-datepicker-next").click()
+            page.wait_for_timeout(150)
 
-            inEl.datepicker("setDate", parseDate(checkin));
-            const onSelIn = inEl.datepicker("option", "onSelect");
-            if (typeof onSelIn === "function") onSelIn.call(inEl[0], inEl.val(), inEl.data("datepicker"));
+        page.locator(f"#ui-datepicker-div td a:text-is('{dt_in.day}')").click()
+        page.wait_for_timeout(800)
 
-            outEl.datepicker("setDate", parseDate(checkout));
-            const onSelOut = outEl.datepicker("option", "onSelect");
-            if (typeof onSelOut === "function") onSelOut.call(outEl[0], outEl.val(), outEl.data("datepicker"));
+        # 3. Κλικ στο Check-out input
+        out_box = page.locator("input[name='checkoutdate']:visible").first
+        out_box.click()
+        page.wait_for_timeout(500)
 
-            const adultSel = document.querySelector("select[name='adults[]']");
-            if (adultSel) adultSel.value = String(adults);
-        }""", [checkin, checkout, adults])
+        for _ in range(24):
+            title = page.locator("#ui-datepicker-div .ui-datepicker-title").inner_text()
+            if dt_out.strftime("%B") in title and str(dt_out.year) in title:
+                break
+            page.locator("#ui-datepicker-div .ui-datepicker-next").click()
+            page.wait_for_timeout(150)
 
-        page.wait_for_timeout(1000)
-        page.locator("input[value='Book Now'], button:has-text('Book Now'), input[type='submit']").first.click()
+        page.locator(f"#ui-datepicker-div td a:text-is('{dt_out.day}')").click()
+        page.wait_for_timeout(800)
+
+        # 4. Επιλογή Ενηλίκων & Πάτημα Book Now
+        try:
+            page.locator("select[name='adults[]']:visible").first.select_option(str(adults))
+        except Exception:
+            pass
+
+        page.locator("input[value='Book Now']:visible, button:has-text('Book Now'):visible").first.click()
         page.wait_for_load_state("networkidle", timeout=30000)
         page.wait_for_timeout(3000)
 
+        print("ΤΕΛΙΚΟ URL:", page.url)
         body_text = page.locator("body").inner_text()
+        print("--- ΠΕΡΙΕΧΟΜΕΝΟ ΣΕΛΙΔΑΣ ---")
+        print(body_text[:2500])
         browser.close()
-
-        dwmatia = []
-        if "No rooms available" not in body_text and "Δεν βρέθηκαν" not in body_text:
-            lines = [l.strip() for l in body_text.split("\n") if l.strip()]
-            for i, line in enumerate(lines):
-                if any(w in line.upper() for w in ["SUITE", "VILLA"]) and any(c in " ".join(lines[i:i+6]) for c in ["€", "EUR"]):
-                    dwmatia.append(" | ".join(lines[i:i+5]))
-
-        return dwmatia
+        return []
 
 if __name__ == "__main__":
     c_in = sys.argv[1] if len(sys.argv) > 1 else "01/06/2027"
     c_out = sys.argv[2] if len(sys.argv) > 2 else "07/06/2027"
     ad = int(sys.argv[3]) if len(sys.argv) > 3 else 4
-
-    print(f"Έλεγχος Zante Suites για {c_in} - {c_out} ({ad} ενήλικες)...")
-    apotelesmata = elegxos_zantesuites(c_in, c_out, ad)
-    if not apotelesmata:
-        print("Δεν βρέθηκαν διαθέσιμα δωμάτια.")
-    else:
-        for d in apotelesmata:
-            print("•", d)
+    elegxos_zantesuites(c_in, c_out, ad)
