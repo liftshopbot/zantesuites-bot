@@ -35,7 +35,7 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
                     const dObj = isCheckout ? new Date(outY, outM - 1, outD) : new Date(inY, inM - 1, inD);
                     $el.datepicker('setDate', dObj);
                     const onSel = $el.datepicker('option', 'onSelect');
-                    if (typeof onSel === "function") {
+                    if (typeof onSel === 'function') {
                         onSel.call(this, $el.val(), $el.data('datepicker'));
                     }
                 }
@@ -68,17 +68,20 @@ def _check_single_page(page, checkin, checkout, adults=4, first_run=False):
     page.wait_for_timeout(1500)
 
     body_text = page.locator("body").inner_text()
-    print("=== ΑΠΑΝΤΗΣΗ ΣΕΛΙΔΑΣ ===\n", body_text[:2500])
+    clean_lines = [l.strip() for l in body_text.split("\n") if l.strip()]
+    print("=== ΑΠΑΝΤΗΣΗ ΣΕΛΙΔΑΣ ===")
+    for cl in clean_lines:
+        if cl not in ["HOME", "SUITES & VILLAS", "FACILITIES & CONCIERGE SERVICES", "WHAT TO DO IN ZAKYNTHOS", "GALLERY", "SUSTAINABILITY", "CONTACT US", "CANCELATION POLICY", "TERMS & CONDITIONS"]:
+            print(" |", cl)
 
     dwmatia = []
     if "No rooms available" not in body_text and "Δεν βρέθηκαν" not in body_text:
-        lines = [l.strip() for l in body_text.split("\n") if l.strip()]
-        for i, line in enumerate(lines):
-            if any(w in line.upper() for w in ["SUITE", "VILLA"]) and any(c in " ".join(lines[i:i+6]) for c in ["€", "EUR"]):
-                dwmatia.append(" | ".join(lines[i:i+5]))
+        for i, line in enumerate(clean_lines):
+            if any(w in line.upper() for w in ["SUITE", "VILLA"]) and any(c in " ".join(clean_lines[i:i+6]) for c in ["€", "EUR"]):
+                dwmatia.append(" | ".join(clean_lines[i:i+5]))
     return dwmatia
 
-def elegxos_zantesuites(checkin="12/06/2027", checkout="18/06/2027", adults=4):
+def elegxos_zantesuites(checkin="12/04/2027", checkout="18/04/2027", adults=4):
     res = elegxos_pollon_imerominion([(checkin, checkout)], adults=adults)
     return res.get((checkin, checkout), [])
 
@@ -118,8 +121,8 @@ def elegxos_pollon_imerominion(dates_list, adults=4):
     return results
 
 if __name__ == "__main__":
-    c_in = sys.argv[1] if len(sys.argv) > 1 else "12/06/2027"
-    c_out = sys.argv[2] if len(sys.argv) > 2 else "18/06/2027"
+    c_in = sys.argv[1] if len(sys.argv) > 1 else "12/04/2027"
+    c_out = sys.argv[2] if len(sys.argv) > 2 else "18/04/2027"
     ad = int(sys.argv[3]) if len(sys.argv) > 3 else 4
     print(f"Έλεγχος Zante Suites για {c_in} - {c_out} ({ad} ενήλικες)...")
     apotelesmata = elegxos_zantesuites(c_in, c_out, ad)
